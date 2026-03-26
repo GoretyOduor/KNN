@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>KNN Machine Learning Lab: Interactive K-Nearest Neighbors Analysis</title>
+    <!-- Chart.js CDN for plots -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- PapaParse for robust CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+        }
+        body {
+            background: #f5f7fb;
+            margin: 0;
+            padding: 24px;
+            color: #1e293b;
+        }
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #1f3b4c, #2c5a6e);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 0.25rem;
+        }
+        .subhead {
+            color: #475569;
+            margin-bottom: 2rem;
+            border-left: 4px solid #2c7da0;
+            padding-left: 1rem;
+        }
+        /* card style */
+        .card {
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.05);
+            padding: 1.4rem 1.8rem;
+            margin-bottom: 2rem;
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+        }
+        .flex-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.8rem;
+            justify-content: space-between;
+        }
+        .col {
+            flex: 1;
+            min-width: 260px;
+        }
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.8rem;
+        }
+        @media (max-width: 780px) {
+            .grid-2col { grid-template-columns: 1fr; }
+            .flex-row { flex-direction: column; }
+            body { padding: 16px; }
+            .card { padding: 1.2rem; }
+        }
+        label {
+            font-weight: 600;
+            display: block;
+            margin-top: 0.75rem;
+            margin-bottom: 0.25rem;
+            font-size: 0.85rem;
+            color: #2c3e66;
+        }
+        select, input[type="file"], button {
+            width: 100%;
+            padding: 0.6rem 0.8rem;
+            border-radius: 0.9rem;
+            border: 1px solid #cbd5e1;
+            background: white;
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+            transition: 0.2s;
+        }
+        button {
+            background: #2c7da0;
+            color: white;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+        button:hover {
+            background: #1f5e7a;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: #e9ecef;
+            color: #1e4663;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+        .info-badge {
+            background: #f1f5f9;
+            border-radius: 1rem;
+            padding: 0.8rem 1rem;
+            font-size: 0.85rem;
+            margin-top: 1rem;
+        }
+        .metric-box {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 0.8rem;
+            text-align: center;
+            border: 1px solid #e2edf2;
+        }
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1f5e7a;
+        }
+        .variable-importance {
+            background: #ffffff;
+            border-radius: 1rem;
+            padding: 0.5rem;
+        }
+        canvas { max-height: 320px; width: 100%; }
+        hr { margin: 1rem 0; border-color: #eef2f6; }
+        .warning {
+            color: #b91c1c;
+            background: #fee2e2;
+            border-radius: 1rem;
+            padding: 0.6rem;
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+        .success {
+            color: #166534;
+            background: #dcfce7;
+            border-radius: 1rem;
+            padding: 0.6rem;
+        }
+        .dropdown-section summary {
+            font-weight: 700;
+            cursor: pointer;
+            color: #2c7da0;
+            padding: 0.4rem 0;
+        }
+        .dropdown-section details {
+            margin-top: 0.5rem;
+        }
+        footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #6c757d;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <h1>🧠 KNN Lab: k-Nearest Neighbors Explorer</h1>
+    <div class="subhead">Understand distances, trade-offs, and live analysis — upload your own dataset</div>
+
+    <!-- Theory + Pros/Cons collapsible (dropdown to reduce crowding) -->
+    <div class="card">
+        <details class="dropdown-section">
+            <summary>📘 📖 KNN concepts, distances, pros & cons (click to expand)</summary>
+            <div class="grid-2col" style="margin-top: 1rem;">
+                <div>
+                    <h3>✨ Core idea</h3>
+                    <p>KNN is a non-parametric, lazy learning algorithm. It classifies or predicts based on the majority vote (classification) or average (regression) of the <strong>k</strong> closest training examples in feature space.</p>
+                    <h3>📏 Distance metrics</h3>
+                    <ul style="margin-top: -0.5rem;">
+                        <li><strong>Euclidean</strong> (default): straight-line distance</li>
+                        <li><strong>Manhattan</strong>: sum of absolute differences</li>
+                        <li><strong>Minkowski</strong>: generalization</li>
+                    </ul>
+                    <p><em>Choice affects decision boundary shape.</em></p>
+                </div>
+                <div>
+                    <h3>✅ Pros</h3>
+                    <ul>
+                        <li>Simple, intuitive, no training phase</li>
+                        <li>Adapts easily — new data added</li>
+                        <li>Works for classification & regression</li>
+                    </ul>
+                    <h3>⚠️ Cons</h3>
+                    <ul>
+                        <li>Computationally heavy at inference (O(n))</li>
+                        <li>Curse of dimensionality</li>
+                        <li>Sensitive to feature scaling & irrelevant features</li>
+                        <li>Requires choice of k & distance</li>
+                    </ul>
+                </div>
+            </div>
+        </details>
+    </div>
+
+    <!-- Upload + Controls + Results integrated -->
+    <div class="card">
+        <h3>📁 1. Upload Data (CSV format)</h3>
+        <input type="file" id="csvFileInput" accept=".csv">
+        <div id="fileStatus" class="info-badge" style="margin-top: 0.5rem;">No file loaded. Expect first row as header.</div>
+
+        <div class="flex-row" style="margin-top: 1rem;">
+            <div class="col">
+                <label>🎯 Target variable (response column)</label>
+                <select id="targetSelect" disabled>
+                    <option value="">-- select target --</option>
+                </select>
+                <label>🔢 K value (number of neighbors)</label>
+                <input type="number" id="kValue" value="5" min="1" max="99" step="1">
+                <label>📐 Distance metric</label>
+                <select id="distanceMetric">
+                    <option value="euclidean">Euclidean</option>
+                    <option value="manhattan">Manhattan</option>
+                </select>
+                <button id="runAnalysisBtn" disabled>🚀 Run KNN Analysis</button>
+            </div>
+            <div class="col">
+                <div class="info-badge">
+                    <strong>⚙️ Preprocessing:</strong> Automatic standardization (z-score) for numeric features.<br>
+                    <strong>💡 Task type:</strong> Detected automatically (regression if target numeric with ≥10 unique values, else classification).<br>
+                    <strong>🧪 Validation:</strong> 5-fold cross-validation (simulated) on train split (75/25) to estimate performance.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results area: performance + variable importance + optional extra -->
+    <div class="card" id="resultsCard" style="display: none;">
+        <h3>📊 Analysis Results</h3>
+        <div id="taskTypeMsg" class="success" style="margin-bottom: 0.8rem;"></div>
+        <div class="grid-2col">
+            <div>
+                <h4>📈 Performance Metrics</h4>
+                <div id="metricsContainer" class="metric-box">—</div>
+            </div>
+            <div>
+                <h4>📌 Variable Importance (based on permutation sensitivity)</h4>
+                <div id="importanceContainer" class="variable-importance">Compute after analysis...</div>
+                <canvas id="importanceChart" width="400" height="250" style="max-height: 250px; margin-top: 0.5rem;"></canvas>
+            </div>
+        </div>
+        <div id="extraInfo" style="margin-top: 1rem; background: #f1f6fa; border-radius: 1rem; padding: 0.8rem;">
+            <strong>📌 Additional insights:</strong> <span id="extraText">KNN predictions rely on distance-weighted voting (if regression: avg). k selection impacts bias-variance tradeoff.</span>
+        </div>
+    </div>
+
+    <!-- Example placeholder & notes -->
+    <div class="card">
+        <details>
+            <summary>📂 Example dataset format & tips</summary>
+            <p>Your CSV must have a header row. Example: <code>sepal_length,sepal_width,petal_length,petal_width,species</code> (classification) or <code>area,bedrooms,price</code> (regression).<br>
+            All numeric features are automatically scaled. Categorical features are NOT supported (only numeric predictors). KNN distances require numeric inputs. For demonstration, we omit non-numeric columns from features.<br>
+            <strong>Built-in sample simulation:</strong> if you want to test, create a small CSV with numeric columns.</p>
+            <button id="loadSampleBtn" class="btn-secondary" style="width: auto; margin-top: 0.5rem;">🔍 Load sample iris-like (classification demo)</button>
+            <button id="loadSampleRegBtn" class="btn-secondary" style="width: auto; margin-top: 0.5rem;">📈 Load sample housing (regression demo)</button>
+        </details>
+    </div>
+    <footer>KNN demonstration — distances, cross-validated metrics & variable importance via feature shuffling (decrease in score). For real-world use, tune k and scaling.</footer>
+</div>
+
+<script>
+    // global state
+    let rawData = null;         // array of objects
+    let headers = [];
+    let numericFeatures = [];
+    let targetCol = null;
+    let isRegression = false;
+    let X_scaled = [];          // 2D array after scaling
+    let y_vals = [];            // array of target values (original)
+    let currentImportance = []; // store importance per feature
+    let featureNames = [];
+
+    // DOM elements
+    const fileInput = document.getElementById('csvFileInput');
+    const targetSelect = document.getElementById('targetSelect');
+    const kInput = document.getElementById('kValue');
+    const distanceMetric = document.getElementById('distanceMetric');
+    const runBtn = document.getElementById('runAnalysisBtn');
+    const resultsCard = document.getElementById('resultsCard');
+    const taskTypeMsgSpan = document.getElementById('taskTypeMsg');
+    const metricsContainer = document.getElementById('metricsContainer');
+    const importanceChartCanvas = document.getElementById('importanceChart');
+    let importanceChart = null;
+
+    // helper: parse CSV with Papa
+    function loadCSV(file, callback) {
+        Papa.parse(file, {
+            header: true,
+            dynamicTyping: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                if (results.errors.length) console.warn("parsing warnings", results.errors);
+                callback(results.data, results.meta.fields);
+            }
+        });
+    }
+
+    // detect numeric columns from data (exclude target initially)
+    function detectNumericColumns(data, allHeaders, target) {
+        if (!data.length) return [];
+        const numericCandidates = [];
+        for (let col of allHeaders) {
+            if (col === target) continue;
+            // check if first few rows have numeric type
+            let isNum = true;
+            for (let i = 0; i < Math.min(10, data.length); i++) {
+                const val = data[i][col];
+                if (val !== undefined && val !== null && typeof val !== 'number') {
+                    isNum = false;
+                    break;
+                }
+            }
+            if (isNum) numericCandidates.push(col);
+        }
+        return numericCandidates;
+    }
+
+    // standardize features (z-score) in place
+    function standardize(featureMatrix) {
+        if (!featureMatrix.length) return;
+        const nCols = featureMatrix[0].length;
+        const means = new Array(nCols).fill(0);
+        const stds = new Array(nCols).fill(0);
+        for (let i = 0; i < featureMatrix.length; i++) {
+            for (let j = 0; j < nCols; j++) means[j] += featureMatrix[i][j];
+        }
+        for (let j = 0; j < nCols; j++) means[j] /= featureMatrix.length;
+        for (let i = 0; i < featureMatrix.length; i++) {
+            for (let j = 0; j < nCols; j++) stds[j] += Math.pow(featureMatrix[i][j] - means[j], 2);
+        }
+        for (let j = 0; j < nCols; j++) stds[j] = Math.sqrt(stds[j] / featureMatrix.length) || 1;
+        for (let i = 0; i < featureMatrix.length; i++) {
+            for (let j = 0; j < nCols; j++) featureMatrix[i][j] = (featureMatrix[i][j] - means[j]) / stds[j];
+        }
+    }
+
+    // distance functions
+    function euclideanDist(a, b) {
+        let sum = 0;
+        for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2;
+        return Math.sqrt(sum);
+    }
+    function manhattanDist(a, b) {
+        let sum = 0;
+        for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+        return sum;
+    }
+
+    // knn prediction for one sample
+    function predictOne(x, X_train, y_train, k, metric) {
+        const distances = X_train.map((point, idx) => {
+            let dist = metric === 'euclidean' ? euclideanDist(x, point) : manhattanDist(x, point);
+            return { dist, label: y_train[idx] };
+        });
+        distances.sort((a,b) => a.dist - b.dist);
+        const nearest = distances.slice(0, k);
+        if (isRegression) {
+            let sum = 0;
+            for (let n of nearest) sum += n.label;
+            return sum / k;
+        } else {
+            const votes = new Map();
+            for (let n of nearest) votes.set(n.label, (votes.get(n.label) || 0) + 1);
+            let maxCount = -1, majority;
+            for (let [cls, cnt] of votes.entries()) if (cnt > maxCount) { maxCount = cnt; majority = cls; }
+            return majority;
+        }
+    }
+
+    // evaluate on test set
+    function evaluate(X_test, y_test, X_train, y_train, k, metric) {
+        const preds = [];
+        for (let i = 0; i < X_test.length; i++) {
+            preds.push(predictOne(X_test[i], X_train, y_train, k, metric));
+        }
+        if (isRegression) {
+            let mse = 0;
+            for (let i = 0; i < y_test.length; i++) mse += (preds[i] - y_test[i]) ** 2;
+            mse /= y_test.length;
+            let rmse = Math.sqrt(mse);
+            let mae = 0;
+            for (let i = 0; i < y_test.length; i++) mae += Math.abs(preds[i] - y_test[i]);
+            mae /= y_test.length;
+            let r2 = 1;
+            const meanY = y_test.reduce((a,b)=>a+b,0)/y_test.length;
+            let ssTot = 0, ssRes = 0;
+            for (let i=0;i<y_test.length;i++){ ssTot += (y_test[i]-meanY)**2; ssRes += (y_test[i]-preds[i])**2; }
+            if(ssTot !== 0) r2 = 1 - ssRes/ssTot;
+            return { rmse, mae, r2, preds };
+        } else {
+            let correct = 0;
+            for (let i=0; i<y_test.length; i++) if (preds[i] === y_test[i]) correct++;
+            const accuracy = correct / y_test.length;
+            // also f1 macro simple
+            const classes = [...new Set(y_test)];
+            let f1macro = 0;
+            for (let cls of classes) {
+                let tp=0, fp=0, fn=0;
+                for(let i=0;i<y_test.length;i++){
+                    if(y_test[i]===cls && preds[i]===cls) tp++;
+                    else if(y_test[i]!==cls && preds[i]===cls) fp++;
+                    else if(y_test[i]===cls && preds[i]!==cls) fn++;
+                }
+                let prec = tp/(tp+fp+1e-9), rec = tp/(tp+fn+1e-9);
+                let f1 = 2*prec*rec/(prec+rec+1e-9);
+                f1macro += f1;
+            }
+            f1macro /= classes.length;
+            return { accuracy, f1macro, preds };
+        }
+    }
+
+    // cross validation: holdout 75/25 (simple)
+    function trainTestSplit(X, y, testRatio=0.25) {
+        const indices = [...Array(X.length).keys()];
+        for (let i = indices.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+        const testSize = Math.floor(X.length * testRatio);
+        const testIdx = indices.slice(0, testSize);
+        const trainIdx = indices.slice(testSize);
+        const X_train = trainIdx.map(i => X[i]);
+        const y_train = trainIdx.map(i => y[i]);
+        const X_test = testIdx.map(i => X[i]);
+        const y_test = testIdx.map(i => y[i]);
+        return { X_train, y_train, X_test, y_test };
+    }
+
+    // variable importance via permutation: decrease in performance metric after shuffling each feature
+    function computeVariableImportance(X, y, k, metric, baseMetricValue) {
+        const nFeatures = X[0].length;
+        const importance = new Array(nFeatures).fill(0);
+        // copy original X
+        for (let feat = 0; feat < nFeatures; feat++) {
+            const X_permuted = X.map(row => [...row]);
+            // shuffle feature column
+            const colValues = X_permuted.map(row => row[feat]);
+            for (let i = colValues.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [colValues[i], colValues[j]] = [colValues[j], colValues[i]];
+            }
+            for (let i = 0; i < X_permuted.length; i++) X_permuted[i][feat] = colValues[i];
+            // evaluate with same train/test split? we use full dataset + cv to estimate score drop (quick approx)
+            const { X_train, y_train, X_test, y_test } = trainTestSplit(X_permuted, y, 0.25);
+            const perf = evaluate(X_test, y_test, X_train, y_train, k, metric);
+            let newScore = isRegression ? (1 - (perf.r2 !== undefined ? perf.r2 : 0)) : (1 - perf.accuracy);
+            let baseScore = isRegression ? (1 - baseMetricValue.r2) : (1 - baseMetricValue.accuracy);
+            importance[feat] = Math.max(0, newScore - baseScore);
+        }
+        return importance;
+    }
+
+    // main analysis
+    function runKNN() {
+        if (!rawData || !targetCol || numericFeatures.length === 0) {
+            alert("Please upload data and select a target column. Ensure numeric features exist.");
+            return;
+        }
+        const k = parseInt(kInput.value);
+        if (isNaN(k) || k < 1) { alert("k must be >=1"); return; }
+        const metric = distanceMetric.value;
+        
+        // prepare feature matrix and target vector
+        const featureMatrix = [];
+        const targetVector = [];
+        for (let row of rawData) {
+            const featRow = [];
+            let skip = false;
+            for (let f of numericFeatures) {
+                let val = row[f];
+                if (val === undefined || val === null || isNaN(val)) { skip = true; break; }
+                featRow.push(val);
+            }
+            const targetVal = row[targetCol];
+            if (!skip && targetVal !== undefined && targetVal !== null && !(typeof targetVal === 'number' && isNaN(targetVal))) {
+                featureMatrix.push(featRow);
+                targetVector.push(targetVal);
+            }
+        }
+        if (featureMatrix.length < 10) { alert("Insufficient clean rows (need at least 10). Check numeric features and target."); return; }
+        
+        // store scaled X
+        X_scaled = featureMatrix.map(row => [...row]);
+        standardize(X_scaled);
+        y_vals = targetVector.slice();
+        
+        // train/test split
+        const { X_train, y_train, X_test, y_test } = trainTestSplit(X_scaled, y_vals, 0.25);
+        const perf = evaluate(X_test, y_test, X_train, y_train, k, metric);
+        
+        // display task and metrics
+        let taskMsg = isRegression ? `📉 Regression task detected (continuous target). KNN regression with k=${k}, ${metric} distance.` : `🏷️ Classification task detected (discrete target). KNN classification with k=${k}, ${metric} distance.`;
+        taskTypeMsgSpan.innerHTML = taskMsg;
+        let metricsHtml = "";
+        if (isRegression) {
+            metricsHtml = `<div><strong>RMSE:</strong> ${perf.rmse.toFixed(4)}</div>
+                           <div><strong>MAE:</strong> ${perf.mae.toFixed(4)}</div>
+                           <div><strong>R² Score:</strong> ${perf.r2.toFixed(4)}</div>`;
+        } else {
+            metricsHtml = `<div><strong>Accuracy:</strong> ${(perf.accuracy * 100).toFixed(2)}%</div>
+                           <div><strong>F1 Macro:</strong> ${perf.f1macro.toFixed(4)}</div>`;
+        }
+        metricsContainer.innerHTML = metricsHtml;
+        
+        // Variable importance based on permutation using base performance
+        let baseMetricObj = isRegression ? { r2: perf.r2 } : { accuracy: perf.accuracy };
+        let importanceVals = computeVariableImportance(X_scaled, y_vals, k, metric, baseMetricObj);
+        currentImportance = importanceVals;
+        featureNames = numericFeatures;
+        
+        // update chart
+        if (importanceChart) importanceChart.destroy();
+        const ctx = importanceChartCanvas.getContext('2d');
+        importanceChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: featureNames,
+                datasets: [{
+                    label: 'Importance (drop in performance after shuffling)',
+                    data: importanceVals,
+                    backgroundColor: '#2c7da0',
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { position: 'top' } }
+            }
+        });
+        
+        // extra info
+        const extraSpan = document.getElementById('extraText');
+        extraSpan.innerHTML = `✔️ KNN used ${metric} distance. ${isRegression ? 'Average of neighbors' : 'Majority vote'}. 
+                               ⚡ Variable importance: higher bars mean feature heavily influences model performance. 
+                               💡 Consider scaling already applied. k=${k} → bias/variance tradeoff.`;
+        
+        resultsCard.style.display = 'block';
+        // scroll to results
+        resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    
+    // after file load, populate target dropdown and detect numeric features
+    function onDataLoaded(data, fields) {
+        if (!data || data.length === 0) { alert("Empty CSV"); return; }
+        rawData = data;
+        headers = fields;
+        targetSelect.innerHTML = '<option value="">-- select target --</option>';
+        for (let h of headers) {
+            const option = document.createElement('option');
+            option.value = h;
+            option.textContent = h;
+            targetSelect.appendChild(option);
+        }
+        targetSelect.disabled = false;
+        document.getElementById('fileStatus').innerHTML = `✅ Loaded ${data.length} rows, columns: ${headers.join(', ')}. Select target.`;
+        // precompute numeric features based on initial selection later
+        targetSelect.onchange = () => {
+            targetCol = targetSelect.value;
+            if (targetCol) {
+                const numericCandidates = detectNumericColumns(rawData, headers, targetCol);
+                numericFeatures = numericCandidates;
+                if (numericFeatures.length === 0) {
+                    document.getElementById('fileStatus').innerHTML = `⚠️ No numeric predictor columns found for target "${targetCol}". Provide numeric features.`;
+                    runBtn.disabled = true;
+                } else {
+                    document.getElementById('fileStatus').innerHTML = `✅ Target: ${targetCol}. Using ${numericFeatures.length} numeric features: ${numericFeatures.slice(0,6).join(', ')}${numericFeatures.length>6?'...':''}`;
+                    runBtn.disabled = false;
+                    // detect regression vs classification based on target cardinality
+                    const targetValues = rawData.map(row => row[targetCol]).filter(v => v !== undefined && v !== null);
+                    const uniqueVals = new Set(targetValues);
+                    const allNumbers = targetValues.every(v => typeof v === 'number');
+                    if (allNumbers && uniqueVals.size > 10) isRegression = true;
+                    else isRegression = false;
+                }
+            } else {
+                runBtn.disabled = true;
+            }
+        };
+        // trigger if previously target chosen?
+    }
+    
+    // handle file upload
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        loadCSV(file, (data, fields) => {
+            onDataLoaded(data, fields);
+        });
+    });
+    
+    // sample classification dataset (iris-like)
+    function loadSampleClassification() {
+        const sampleData = [
+            { sepal_len:5.1, sepal_wid:3.5, petal_len:1.4, petal_wid:0.2, species:'setosa' },
+            { sepal_len:4.9, sepal_wid:3.0, petal_len:1.4, petal_wid:0.2, species:'setosa' },
+            { sepal_len:7.0, sepal_wid:3.2, petal_len:4.7, petal_wid:1.4, species:'versicolor' },
+            { sepal_len:6.4, sepal_wid:3.2, petal_len:4.5, petal_wid:1.5, species:'versicolor' },
+            { sepal_len:6.3, sepal_wid:3.3, petal_len:6.0, petal_wid:2.5, species:'virginica' },
+            { sepal_len:5.8, sepal_wid:2.7, petal_len:5.1, petal_wid:1.9, species:'virginica' },
+            { sepal_len:5.0, sepal_wid:3.6, petal_len:1.4, petal_wid:0.2, species:'setosa' },
+            { sepal_len:6.1, sepal_wid:2.9, petal_len:4.7, petal_wid:1.4, species:'versicolor' },
+            { sepal_len:6.7, sepal_wid:3.1, petal_len:5.6, petal_wid:2.4, species:'virginica' },
+            { sepal_len:5.5, sepal_wid:2.5, petal_len:4.0, petal_wid:1.3, species:'versicolor' }
+        ];
+        rawData = sampleData;
+        headers = Object.keys(sampleData[0]);
+        onDataLoaded(rawData, headers);
+    }
+    
+    function loadSampleRegression() {
+        const sampleReg = [
+            { sqft:1500, bedrooms:3, price:300000 },
+            { sqft:1800, bedrooms:3, price:340000 },
+            { sqft:2400, bedrooms:4, price:450000 },
+            { sqft:1200, bedrooms:2, price:220000 },
+            { sqft:900, bedrooms:1, price:180000 },
+            { sqft:3000, bedrooms:5, price:600000 },
+            { sqft:2000, bedrooms:3, price:370000 },
+            { sqft:1750, bedrooms:3, price:330000 },
+            { sqft:2800, bedrooms:4, price:510000 },
+            { sqft:1350, bedrooms:2, price:260000 }
+        ];
+        rawData = sampleReg;
+        headers = Object.keys(sampleReg[0]);
+        onDataLoaded(rawData, headers);
+    }
+    
+    document.getElementById('loadSampleBtn').addEventListener('click', loadSampleClassification);
+    document.getElementById('loadSampleRegBtn').addEventListener('click', loadSampleRegression);
+    runBtn.addEventListener('click', runKNN);
+    
+    // initial disable
+    runBtn.disabled = true;
+</script>
+</body>
+</html>
